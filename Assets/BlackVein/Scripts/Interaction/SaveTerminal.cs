@@ -70,6 +70,10 @@ public class SaveTerminal : MonoBehaviour
         {
             saveMenuController.OpenMenu();
         }
+        else
+        {
+            Debug.LogWarning("SaveTerminal: Save Menu Controller is not assigned.");
+        }
     }
 
     private bool ReadInteractPressed()

@@ -3302,6 +3302,10 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 1232128897}
     - target: {fileID: 6423616502772202441, guid: d2391ba354dadcf4caaa3827bba2499d, type: 3}
+      propertyPath: interactionPrompt
+      value: Press E / A to use save console
+      objectReference: {fileID: 0}
+    - target: {fileID: 6423616502772202441, guid: d2391ba354dadcf4caaa3827bba2499d, type: 3}
       propertyPath: saveMenuController
       value: 
       objectReference: {fileID: 1781366053}
