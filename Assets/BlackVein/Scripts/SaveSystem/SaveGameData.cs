@@ -13,6 +13,7 @@ public class SaveGameData
     public int playerHealth;
     public int currentAmmo;
     public int reserveAmmo;
+    public int firstAidCount;
 
     public float playerPositionX;
     public float playerPositionY;

@@ -10,6 +10,7 @@ public class SaveGameManager : MonoBehaviour
     public CharacterController playerController;
     public PlayerHealthController playerHealth;
     public PlayerWeaponController playerWeapon;
+    public PlayerHealingItemController playerHealing;
 
     [Header("HUD / Objective")]
     public PlayerHUDController hudController;
@@ -77,6 +78,11 @@ public class SaveGameManager : MonoBehaviour
         SaveGameData data = BuildSaveData(saveId, displayName);
 
         storageService.OverwriteSlot(saveId, data);
+
+        if (playerHealing != null)
+        {
+            data.firstAidCount = playerHealing.firstAidCount;
+        }
 
         if (hudController != null)
         {
@@ -203,6 +209,14 @@ public class SaveGameManager : MonoBehaviour
         {
             playerHealth.ReviveFull();
             playerHealth.currentHealth = Mathf.Clamp(data.playerHealth, 1, playerHealth.maxHealth);
+        }
+        if (playerHealing != null)
+        {
+            playerHealing.firstAidCount = Mathf.Clamp(
+                data.firstAidCount,
+                0,
+                playerHealing.maxFirstAidCount
+            );
         }
 
         if (playerWeapon != null)
