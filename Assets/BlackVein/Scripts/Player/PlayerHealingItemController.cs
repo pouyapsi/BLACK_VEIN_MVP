@@ -6,6 +6,7 @@ public class PlayerHealingItemController : MonoBehaviour
     [Header("References")]
     public PlayerHealthController playerHealth;
     public PlayerHUDController hudController;
+    public GameplayHealingFeedbackController gameplayFeedback;
 
     [Header("Temporary Test Hotkeys")]
     public bool enableTemporaryTestHotkeys = true;
@@ -36,8 +37,6 @@ public class PlayerHealingItemController : MonoBehaviour
     public string fullHealthMessage = "I'm already fine.";
     public string noHealingItemMessage = "No healing items left.";
 
-    // Legacy compatibility with old SaveGameManager code.
-    // Old FirstAid is now FirstAidKit.
     public int firstAidCount
     {
         get { return firstAidKitCount; }
@@ -54,6 +53,11 @@ public class PlayerHealingItemController : MonoBehaviour
         if (playerHealth == null)
         {
             playerHealth = GetComponent<PlayerHealthController>();
+        }
+
+        if (gameplayFeedback == null)
+        {
+            gameplayFeedback = GetComponent<GameplayHealingFeedbackController>();
         }
     }
 
@@ -155,12 +159,7 @@ public class PlayerHealingItemController : MonoBehaviour
 
     public bool UseBestHealingItem(bool gameplayUse)
     {
-        if (playerHealth == null)
-        {
-            return false;
-        }
-
-        if (playerHealth.IsDead)
+        if (playerHealth == null || playerHealth.IsDead)
         {
             return false;
         }
@@ -198,7 +197,7 @@ public class PlayerHealingItemController : MonoBehaviour
 
     public bool UseHealingItem(SurvivalItemType itemType, bool gameplayUse)
     {
-        if (playerHealth == null)
+        if (playerHealth == null || playerHealth.IsDead)
         {
             return false;
         }
@@ -206,11 +205,6 @@ public class PlayerHealingItemController : MonoBehaviour
         if (!IsHealingItem(itemType))
         {
             ShowMessage(GetDisplayName(itemType) + " can't be used for healing.");
-            return false;
-        }
-
-        if (playerHealth.IsDead)
-        {
             return false;
         }
 
@@ -228,15 +222,18 @@ public class PlayerHealingItemController : MonoBehaviour
             return false;
         }
 
-        int healAmount = GetHealAmount(itemType);
-
         SetItemCount(itemType, currentCount - 1);
 
-        playerHealth.currentHealth += healAmount;
+        playerHealth.currentHealth += GetHealAmount(itemType);
 
         if (playerHealth.currentHealth > playerHealth.maxHealth)
         {
             playerHealth.currentHealth = playerHealth.maxHealth;
+        }
+
+        if (gameplayUse && gameplayFeedback != null)
+        {
+            gameplayFeedback.PlayFeedback(itemType);
         }
 
         string message = "Used " + GetDisplayName(itemType) + ". HP: " + playerHealth.currentHealth;
@@ -273,9 +270,7 @@ public class PlayerHealingItemController : MonoBehaviour
         }
 
         ConsumeRecipeMaterials(targetItem);
-
-        int current = GetItemCount(targetItem);
-        SetItemCount(targetItem, current + 1);
+        SetItemCount(targetItem, GetItemCount(targetItem) + 1);
 
         ShowMessage("Crafted " + GetDisplayName(targetItem) + ".");
         Debug.Log("Crafted item: " + targetItem);
@@ -357,8 +352,7 @@ public class PlayerHealingItemController : MonoBehaviour
 
     public void SetItemCount(SurvivalItemType itemType, int count)
     {
-        int max = GetMaxCount(itemType);
-        int safeCount = Mathf.Clamp(count, 0, max);
+        int safeCount = Mathf.Clamp(count, 0, GetMaxCount(itemType));
 
         switch (itemType)
         {
@@ -440,7 +434,7 @@ public class PlayerHealingItemController : MonoBehaviour
                itemType == SurvivalItemType.MedKit;
     }
 
-    private string GetRecipeText(SurvivalItemType targetItem)
+    public string GetRecipeText(SurvivalItemType targetItem)
     {
         switch (targetItem)
         {
@@ -474,6 +468,24 @@ public class PlayerHealingItemController : MonoBehaviour
             default:
                 return "Using item";
         }
+    }
+
+    public string GetInventorySummaryText()
+    {
+        return
+            "Backpack\n\n" +
+            "1. Bandage: " + bandageCount + "\n" +
+            "2. First Aid Kit: " + firstAidKitCount + "\n" +
+            "3. Med Kit: " + medKitCount + "\n\n" +
+            "Materials\n" +
+            "Herb: " + herbCount + "\n" +
+            "Cloth: " + clothCount + "\n" +
+            "Alcohol: " + alcoholCount + "\n\n" +
+            "Craft\n" +
+            "B. Bandage (" + GetRecipeText(SurvivalItemType.Bandage) + ")\n" +
+            "N. First Aid Kit (" + GetRecipeText(SurvivalItemType.FirstAidKit) + ")\n" +
+            "M. Med Kit (" + GetRecipeText(SurvivalItemType.MedKit) + ")\n\n" +
+            "ESC / B = Close";
     }
 
     public void ShowInventorySummary()

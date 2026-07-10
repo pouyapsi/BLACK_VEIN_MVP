@@ -5,173 +5,176 @@ using UnityEngine.SceneManagement;
 
 public class SaveGameManager : MonoBehaviour
 {
-    [Header("Player References")]
+    [Header("References")]
     public Transform playerTransform;
     public CharacterController playerController;
     public PlayerHealthController playerHealth;
     public PlayerWeaponController playerWeapon;
     public PlayerHealingItemController playerHealing;
-
-    [Header("HUD / Objective")]
     public PlayerHUDController hudController;
+
+    [Header("Fallback Data")]
     public string fallbackObjectiveText = "Find the Downtown Gate Keycard";
+
+    [Header("Messages")]
+    public string quickSavedMessage = "Quick saved.";
+    public string savedMessage = "Saved.";
+    public string saveUpdatedMessage = "Save updated.";
+    public string loadedMessage = "Loaded.";
+    public string noSaveFoundMessage = "No save found.";
+    public string saveFailedMessage = "Save failed.";
+    public string loadFailedMessage = "Load failed.";
 
     private SaveStorageService storageService;
 
     private void Awake()
     {
         storageService = new SaveStorageService();
+        AutoFillMissingReferences();
     }
 
-    public string QuickSave()
+    private void AutoFillMissingReferences()
     {
-        SaveGameData data = BuildSaveData("", "");
-
-        string saveId = storageService.QuickSave(data);
-
-        if (hudController != null)
+        if (playerTransform == null)
         {
-            hudController.ShowSystemMessage("Quick saved.", 2f);
+            GameObject player = GameObject.Find("PLAYER_Shiva");
+            if (player != null) playerTransform = player.transform;
         }
 
-        Debug.Log("Quick Save completed. SaveId = " + saveId);
+        if (playerTransform != null)
+        {
+            if (playerController == null) playerController = playerTransform.GetComponent<CharacterController>();
+            if (playerHealth == null) playerHealth = playerTransform.GetComponent<PlayerHealthController>();
+            if (playerWeapon == null) playerWeapon = playerTransform.GetComponent<PlayerWeaponController>();
+            if (playerHealing == null) playerHealing = playerTransform.GetComponent<PlayerHealingItemController>();
+        }
 
-        return saveId;
+        if (hudController == null)
+        {
+            hudController = FindFirstObjectByType<PlayerHUDController>();
+        }
     }
 
-    public string SaveNew()
+    public void QuickSave()
     {
-        List<SaveSlotSummary> slots = storageService.GetSaveSlots();
-
-        string displayName = "Save " + (slots.Count + 1);
-        SaveGameData data = BuildSaveData("", displayName);
-
-        string saveId = storageService.SaveNewSlot(data);
-
-        if (hudController != null)
+        try
         {
-            hudController.ShowSystemMessage("Saved.", 2f);
+            SaveGameData data = BuildSaveData();
+            storageService.QuickSave(data);
+            ShowMessage(quickSavedMessage);
         }
+        catch (Exception exception)
+        {
+            Debug.LogError("Quick Save failed: " + exception.Message);
+            ShowMessage(saveFailedMessage);
+        }
+    }
 
-        Debug.Log("New Save completed. SaveId = " + saveId);
-
-        return saveId;
+    public void SaveNew()
+    {
+        try
+        {
+            SaveGameData data = BuildSaveData();
+            storageService.SaveNewSlot(data);
+            ShowMessage(savedMessage);
+        }
+        catch (Exception exception)
+        {
+            Debug.LogError("Save New failed: " + exception.Message);
+            ShowMessage(saveFailedMessage);
+        }
     }
 
     public void OverwriteSave(string saveId)
     {
         if (string.IsNullOrWhiteSpace(saveId))
         {
-            Debug.LogWarning("SaveGameManager: Cannot overwrite empty saveId.");
+            SaveNew();
             return;
         }
 
-        SaveGameData existingData = storageService.LoadSlot(saveId);
-
-        string displayName = "Save";
-
-        if (existingData != null && !string.IsNullOrWhiteSpace(existingData.displayName))
+        try
         {
-            displayName = existingData.displayName;
+            SaveGameData data = BuildSaveData();
+            storageService.OverwriteSlot(saveId, data);
+            ShowMessage(saveUpdatedMessage);
         }
-
-        SaveGameData data = BuildSaveData(saveId, displayName);
-
-        storageService.OverwriteSlot(saveId, data);
-
-        if (playerHealing != null)
+        catch (Exception exception)
         {
-            data.firstAidCount = playerHealing.firstAidCount;
+            Debug.LogError("Overwrite Save failed: " + exception.Message);
+            ShowMessage(saveFailedMessage);
         }
-
-        if (hudController != null)
-        {
-            hudController.ShowSystemMessage("Save updated.", 2f);
-        }
-
-        Debug.Log("Overwrite Save completed. SaveId = " + saveId);
     }
 
     public void LoadSave(string saveId)
     {
-        SaveGameData data = storageService.LoadSlot(saveId);
-
-        if (data == null)
+        if (string.IsNullOrWhiteSpace(saveId))
         {
-            if (hudController != null)
-            {
-                hudController.ShowSystemMessage("Couldn't load that save.", 2f);
-            }
-
+            ShowMessage(noSaveFoundMessage);
             return;
         }
 
-        ApplySaveData(data);
-
-        if (hudController != null)
+        try
         {
-            hudController.ShowSystemMessage("Loaded.", 2f);
-        }
+            SaveGameData data = storageService.LoadSlot(saveId);
+            if (data == null)
+            {
+                ShowMessage(noSaveFoundMessage);
+                return;
+            }
 
-        Debug.Log("Load completed. SaveId = " + saveId);
+            ApplySaveData(data);
+            ShowMessage(loadedMessage);
+        }
+        catch (Exception exception)
+        {
+            Debug.LogError("Load Save failed: " + exception.Message);
+            ShowMessage(loadFailedMessage);
+        }
     }
 
     public void LoadLastUsedSave()
     {
-        SaveIndexData indexData = storageService.LoadIndex();
-
-        if (indexData == null || string.IsNullOrWhiteSpace(indexData.lastUsedSaveId))
+        try
         {
-            if (hudController != null)
+            SaveIndexData index = storageService.LoadIndex();
+
+            if (index == null || string.IsNullOrWhiteSpace(index.lastUsedSaveId))
             {
-                hudController.ShowSystemMessage("No save found.", 2f);
+                ShowMessage(noSaveFoundMessage);
+                return;
             }
 
-            return;
+            LoadSave(index.lastUsedSaveId);
         }
-
-        LoadSave(indexData.lastUsedSaveId);
+        catch (Exception exception)
+        {
+            Debug.LogError("Load Last Used Save failed: " + exception.Message);
+            ShowMessage(loadFailedMessage);
+        }
     }
 
     public List<SaveSlotSummary> GetSaveSlots()
     {
+        if (storageService == null) storageService = new SaveStorageService();
         return storageService.GetSaveSlots();
     }
 
     public bool HasAnySave()
     {
+        if (storageService == null) storageService = new SaveStorageService();
         return storageService.HasAnySave();
     }
 
-    private SaveGameData BuildSaveData(string saveId, string displayName)
+    private SaveGameData BuildSaveData()
     {
+        AutoFillMissingReferences();
+
         SaveGameData data = new SaveGameData();
 
-        data.saveId = saveId;
-        data.displayName = displayName;
         data.sceneName = SceneManager.GetActiveScene().name;
         data.savedAtUtc = DateTime.UtcNow.ToString("o");
-        data.lastObjective = GetCurrentObjectiveText();
-
-        if (playerHealth != null)
-        {
-            data.playerHealth = playerHealth.currentHealth;
-        }
-        else
-        {
-            data.playerHealth = 100;
-        }
-
-        if (playerWeapon != null)
-        {
-            data.currentAmmo = playerWeapon.currentAmmo;
-            data.reserveAmmo = playerWeapon.reserveAmmo;
-        }
-        else
-        {
-            data.currentAmmo = 12;
-            data.reserveAmmo = 24;
-        }
+        data.lastObjective = fallbackObjectiveText;
 
         if (playerTransform != null)
         {
@@ -179,20 +182,43 @@ public class SaveGameManager : MonoBehaviour
             data.SetPlayerRotationY(playerTransform.eulerAngles.y);
         }
 
+        if (playerHealth != null)
+        {
+            data.playerHealth = playerHealth.currentHealth;
+        }
+
+        if (playerWeapon != null)
+        {
+            data.currentAmmo = playerWeapon.currentAmmo;
+            data.reserveAmmo = playerWeapon.reserveAmmo;
+        }
+
+        if (playerHealing != null)
+        {
+            data.firstAidCount = playerHealing.firstAidKitCount;
+
+            data.bandageCount = playerHealing.bandageCount;
+            data.firstAidKitCount = playerHealing.firstAidKitCount;
+            data.medKitCount = playerHealing.medKitCount;
+
+            data.herbCount = playerHealing.herbCount;
+            data.clothCount = playerHealing.clothCount;
+            data.alcoholCount = playerHealing.alcoholCount;
+        }
+
+        SaveCollectedPickups(data);
+
         return data;
     }
 
     private void ApplySaveData(SaveGameData data)
     {
-        if (data == null)
-        {
-            return;
-        }
+        AutoFillMissingReferences();
+        if (data == null) return;
 
-        if (playerController != null)
-        {
-            playerController.enabled = false;
-        }
+        ApplyCollectedPickups(data);
+
+        if (playerController != null) playerController.enabled = false;
 
         if (playerTransform != null)
         {
@@ -200,23 +226,12 @@ public class SaveGameManager : MonoBehaviour
             playerTransform.rotation = Quaternion.Euler(0f, data.playerRotationY, 0f);
         }
 
-        if (playerController != null)
-        {
-            playerController.enabled = true;
-        }
+        if (playerController != null) playerController.enabled = true;
 
         if (playerHealth != null)
         {
             playerHealth.ReviveFull();
             playerHealth.currentHealth = Mathf.Clamp(data.playerHealth, 1, playerHealth.maxHealth);
-        }
-        if (playerHealing != null)
-        {
-            playerHealing.firstAidCount = Mathf.Clamp(
-                data.firstAidCount,
-                0,
-                playerHealing.maxFirstAidCount
-            );
         }
 
         if (playerWeapon != null)
@@ -225,31 +240,92 @@ public class SaveGameManager : MonoBehaviour
             playerWeapon.reserveAmmo = Mathf.Max(0, data.reserveAmmo);
         }
 
-        ResetEnemies();
-    }
-
-    private string GetCurrentObjectiveText()
-    {
-        if (hudController != null && hudController.objectiveText != null)
+        if (playerHealing != null)
         {
-            string text = hudController.objectiveText.text;
+            playerHealing.bandageCount = Mathf.Clamp(data.bandageCount, 0, playerHealing.maxBandageCount);
 
-            if (!string.IsNullOrWhiteSpace(text))
+            int loadedFirstAidKitCount = data.firstAidKitCount;
+            if (loadedFirstAidKitCount <= 0 && data.firstAidCount > 0)
             {
-                return text;
+                loadedFirstAidKitCount = data.firstAidCount;
             }
+
+            playerHealing.firstAidKitCount = Mathf.Clamp(loadedFirstAidKitCount, 0, playerHealing.maxFirstAidKitCount);
+            playerHealing.medKitCount = Mathf.Clamp(data.medKitCount, 0, playerHealing.maxMedKitCount);
+
+            playerHealing.herbCount = Mathf.Clamp(data.herbCount, 0, playerHealing.maxHerbCount);
+            playerHealing.clothCount = Mathf.Clamp(data.clothCount, 0, playerHealing.maxClothCount);
+            playerHealing.alcoholCount = Mathf.Clamp(data.alcoholCount, 0, playerHealing.maxAlcoholCount);
         }
 
-        return fallbackObjectiveText;
+        ResetEnemiesAfterLoad();
     }
 
-    private void ResetEnemies()
+    private void SaveCollectedPickups(SaveGameData data)
+    {
+        if (data.collectedPickupIds == null) data.collectedPickupIds = new List<string>();
+        data.collectedPickupIds.Clear();
+
+        SavablePickupItem[] pickups = FindObjectsByType<SavablePickupItem>(
+            FindObjectsInactive.Include,
+            FindObjectsSortMode.None
+        );
+
+        for (int i = 0; i < pickups.Length; i++)
+        {
+            if (pickups[i] == null) continue;
+
+            if (pickups[i].isCollected && !string.IsNullOrWhiteSpace(pickups[i].pickupId))
+            {
+                if (!data.collectedPickupIds.Contains(pickups[i].pickupId))
+                {
+                    data.collectedPickupIds.Add(pickups[i].pickupId);
+                }
+            }
+        }
+    }
+
+    private void ApplyCollectedPickups(SaveGameData data)
+    {
+        SavablePickupItem[] pickups = FindObjectsByType<SavablePickupItem>(
+            FindObjectsInactive.Include,
+            FindObjectsSortMode.None
+        );
+
+        for (int i = 0; i < pickups.Length; i++)
+        {
+            if (pickups[i] == null) continue;
+
+            bool collected = false;
+
+            if (data.collectedPickupIds != null && !string.IsNullOrWhiteSpace(pickups[i].pickupId))
+            {
+                collected = data.collectedPickupIds.Contains(pickups[i].pickupId);
+            }
+
+            pickups[i].ApplyCollectedState(collected);
+        }
+    }
+
+    private void ResetEnemiesAfterLoad()
     {
         BasicInfectedAI[] enemies = FindObjectsByType<BasicInfectedAI>(FindObjectsSortMode.None);
 
-        foreach (BasicInfectedAI enemy in enemies)
+        for (int i = 0; i < enemies.Length; i++)
         {
-            enemy.ResetEnemyState();
+            if (enemies[i] == null) continue;
+
+            enemies[i].SendMessage("ResetToStartPosition", SendMessageOptions.DontRequireReceiver);
+            enemies[i].SendMessage("ResetEnemyToStartPosition", SendMessageOptions.DontRequireReceiver);
+            enemies[i].SendMessage("ResetEnemy", SendMessageOptions.DontRequireReceiver);
+        }
+    }
+
+    private void ShowMessage(string message)
+    {
+        if (hudController != null)
+        {
+            hudController.ShowSystemMessage(message, 2f);
         }
     }
 }

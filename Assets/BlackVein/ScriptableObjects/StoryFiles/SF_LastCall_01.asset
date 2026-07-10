@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1305c4460a70a4144baf267ccc626cc3, type: 3}
+  m_Name: SF_LastCall_01
+  m_EditorClassIdentifier: Assembly-CSharp::BVStoryFileData
+  fileId: FILE_LAST_CALL_01
+  title: Emergency Notice
+  author: Ashbourne Quarantine Authority
+  body: 'All residents must remain indoors after 22:00.
+
+    
+
+    If symptoms
+    include black veins, violent behavior, or loss of speech, do not approach the
+    infected person.
+
+    
+
+    Report movement near the downtown gate immediately.
+
+    
+
+    This
+    is not a drill.'

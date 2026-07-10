@@ -7,6 +7,9 @@ public class HealingItemPickup : MonoBehaviour
     public SurvivalItemType itemType = SurvivalItemType.Bandage;
     public int amount = 1;
 
+    [Header("Save Persistence")]
+    public SavablePickupItem savablePickup;
+
     [Header("References")]
     public PlayerHUDController hudController;
 
@@ -16,6 +19,14 @@ public class HealingItemPickup : MonoBehaviour
     private PlayerHealingItemController playerInventory;
     private bool playerInRange;
     private bool pickedUp;
+
+    private void Awake()
+    {
+        if (savablePickup == null)
+        {
+            savablePickup = GetComponent<SavablePickupItem>();
+        }
+    }
 
     private void Update()
     {
@@ -81,6 +92,11 @@ public class HealingItemPickup : MonoBehaviour
         }
 
         pickedUp = true;
+
+        if (savablePickup != null)
+        {
+            savablePickup.MarkCollected();
+        }
 
         if (hudController != null)
         {
